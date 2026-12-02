@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- 솔린 영미권(싱가포르) 「왓츠앱 직행」 세트용 이동 페이지 (Claude, 2026-12-02)
+     광고 클릭 → 이 페이지 → 0.5초 뒤 솔린 왓츠앱(+82 10-7778-6956) 대화창, 첫 문장에 코드(XERF-K7QM) 미리 입력.
+     열릴 때 코드·fbclid·광고 이름(utm_content)·fbp·fbc를 Apps Script 웹앱으로 보내 시트 「광고 클릭 기록」에 쌓는다.
+     솔린 왓츠앱은 일반 계정이라 웹훅이 없다 → 상담에서 받은 코드를 시트와 맞춰 어느 광고인지 본다.
+     안드로이드는 intent://(메타 인앱에서 wa.me가 웹 페이지로 멈추는 것 방지), 아이폰은 whatsapp:// 뒤 3초 안에 안 열리면 웹 주소.
+     ?claude_test 를 붙이면 이동·기록·픽셀 없이 링크만 보여 준다. -->
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta name="robots" content="noindex,nofollow"><title>Solin Clinic · WhatsApp</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;color:#222;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+p{font-size:17px;margin:0 0 20px}
+a.btn{display:inline-block;background:#25D366;color:#fff;text-decoration:none;border-radius:12px;font-size:18px;font-weight:700;padding:16px 36px}
+small{display:block;margin-top:16px;color:#888;font-size:13px}
+</style>
+</head><body>
+<p>Opening WhatsApp…</p>
+<a class="btn" id="go" href="#">Chat on WhatsApp</a>
+<small id="code"></small>
+<script>
+(function(){
+var WA = "821077786956";
+var LOG_URL = ""; // 승민님 배포 후 웹앱 /exec 주소를 넣는다
+var PIXEL_ID = "1761562598239532";
+var TEST = /claude_test/.test(location.search);
+var Q = new URLSearchParams(location.search);
+var ck = function(n){ return decodeURIComponent((document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)"))||[])[1]||""); };
+
+// 코드: 같은 사람이 30일 안에 다시 오면 같은 코드
+var REF = (function(){ var A="ACDEFGHJKMNPQRTUVWXY34679", K="solin_en_ref";
+  try { var v=JSON.parse(localStorage.getItem(K)||"null"); if (v && /^[A-Z0-9]{4}$/.test(v.c) && Date.now()-v.t < 30*864e5) return v.c; } catch(_){}
+  var c=""; for (var i=0;i<4;i++) c+=A[Math.floor(Math.random()*25)];
+  try { localStorage.setItem(K, JSON.stringify({c:c,t:Date.now()})); } catch(_){}
+  return c; })();
+var CODE = "XERF-" + REF;
+var MSG = CODE + " ← my event price code\nHi! I'd like to book XERF 300 shots at the event price.";
+var t = encodeURIComponent(MSG);
+var WEB = "https://api.whatsapp.com/send?phone=" + WA + "&text=" + t;
+var ua = navigator.userAgent, isAnd = /Android/i.test(ua), isIOS = /iPhone|iPad|iPod/i.test(ua);
+var APP = isAnd ? "intent://send?phone=" + WA + "&text=" + t + "#Intent;scheme=whatsapp;S.browser_fallback_url=" + encodeURIComponent(WEB) + ";end"
+        : isIOS ? "whatsapp://send?phone=" + WA + "&text=" + t : WEB;
+var go = document.getElementById("go"); go.href = APP;
+document.getElementById("code").textContent = "Your event code: " + CODE;
+
+if (TEST) { window.__wa = { APP: APP, WEB: WEB, MSG: MSG }; return; }
+
+// 시트 기록
+var fbclid = Q.get("fbclid") || "";
+var fbc = ck("_fbc") || (fbclid ? "fb.1." + Date.now() + "." + fbclid : "");
+if (LOG_URL) {
+  var u = LOG_URL + "?" + new URLSearchParams({ code: CODE, ch: "WhatsApp", page: "sg-direct", fbclid: fbclid,
+    ad: Q.get("utm_content") || "", camp: Q.get("utm_campaign") || "", lang: navigator.language || "",
+    tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || ""), dev: isAnd ? "android" : isIOS ? "iphone" : /Mobi/i.test(ua) ? "mobile" : "pc",
+    ref: document.referrer, fbp: ck("_fbp"), fbc: fbc });
+  try { fetch(u, { mode: "no-cors", keepalive: true }).catch(function(){}); } catch(_) { new Image().src = u; }
+}
+
+// 메타 픽셀: PageView + Contact(코드로 중복 방지)
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq("init", PIXEL_ID);
+fbq("trackSingle", PIXEL_ID, "PageView");
+fbq("trackSingle", PIXEL_ID, "Contact", { content_name: "WhatsApp", content_category: "XERF 300" }, { eventID: "SG-" + REF + "-WhatsApp" });
+
+// 이동
+var left = false, bye = function(){ left = true; };
+document.addEventListener("visibilitychange", bye); window.addEventListener("pagehide", bye); window.addEventListener("blur", bye);
+setTimeout(function(){ location.href = APP; }, 500);
+if (isIOS) setTimeout(function(){ if (!left && !document.hidden) location.href = WEB; }, 3500);
+})();
+</script>
+</body></html>
