@@ -27,12 +27,8 @@ var TEST = /claude_test/.test(location.search);
 var Q = new URLSearchParams(location.search);
 var ck = function(n){ return decodeURIComponent((document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)"))||[])[1]||""); };
 
-// 코드: 같은 사람이 30일 안에 다시 오면 같은 코드
-var REF = (function(){ var A="ACDEFGHJKMNPQRTUVWXY34679", K="solin_en_ref";
-  try { var v=JSON.parse(localStorage.getItem(K)||"null"); if (v && /^[A-Z0-9]{4}$/.test(v.c) && Date.now()-v.t < 30*864e5) return v.c; } catch(_){}
-  var c=""; for (var i=0;i<4;i++) c+=A[Math.floor(Math.random()*25)];
-  try { localStorage.setItem(K, JSON.stringify({c:c,t:Date.now()})); } catch(_){}
-  return c; })();
+// 코드: 열 때마다 새로(다시 눌러도 그 광고 행과 1:1로 맞게)
+var REF = (function(){ var A="ACDEFGHJKMNPQRTUVWXY34679", c=""; for (var i=0;i<4;i++) c+=A[Math.floor(Math.random()*25)]; return c; })();
 var CODE = "XERF-" + REF;
 var MSG = CODE + " ← my event price code\nHi! I'd like to book XERF 300 shots at the event price.";
 var t = encodeURIComponent(MSG);
@@ -46,13 +42,16 @@ document.getElementById("code").textContent = "Your event code: " + CODE;
 if (TEST) { window.__wa = { APP: APP, WEB: WEB, MSG: MSG }; return; }
 
 // 시트 기록
+// fbp·fbc는 픽셀 스크립트가 늦게 뜨면 비므로 표준 형식으로 먼저 만들어 쿠키에도 넣는다(픽셀이 그대로 이어 씀)
 var fbclid = Q.get("fbclid") || "";
-var fbc = ck("_fbc") || (fbclid ? "fb.1." + Date.now() + "." + fbclid : "");
+var setCk = function(n,v){ try { document.cookie = n + "=" + v + "; max-age=7776000; path=/; SameSite=Lax"; } catch(_){} };
+var fbp = ck("_fbp"); if (!fbp) { fbp = "fb.1." + Date.now() + "." + Math.floor(Math.random()*1e10); setCk("_fbp", fbp); }
+var fbc = ck("_fbc"); if (!fbc && fbclid) { fbc = "fb.1." + Date.now() + "." + fbclid; setCk("_fbc", fbc); }
 if (LOG_URL) {
   var u = LOG_URL + "?" + new URLSearchParams({ code: CODE, ch: "WhatsApp", page: "sg-direct", fbclid: fbclid,
     ad: Q.get("utm_content") || "", camp: Q.get("utm_campaign") || "", lang: navigator.language || "",
     tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || ""), dev: isAnd ? "android" : isIOS ? "iphone" : /Mobi/i.test(ua) ? "mobile" : "pc",
-    ref: document.referrer, fbp: ck("_fbp"), fbc: fbc });
+    ref: document.referrer, fbp: fbp, fbc: fbc });
   try { fetch(u, { mode: "no-cors", keepalive: true }).catch(function(){}); } catch(_) { new Image().src = u; }
 }
 
@@ -62,11 +61,11 @@ fbq("init", PIXEL_ID);
 fbq("trackSingle", PIXEL_ID, "PageView");
 fbq("trackSingle", PIXEL_ID, "Contact", { content_name: "WhatsApp", content_category: "XERF 300" }, { eventID: "SG-" + REF + "-WhatsApp" });
 
-// 이동
+// 이동: 앱이 안 열려 2.5초 뒤에도 이 화면이면 웹 주소(api.whatsapp.com)로. 버튼은 그대로 남아 직접 누를 수 있다.
 var left = false, bye = function(){ left = true; };
-document.addEventListener("visibilitychange", bye); window.addEventListener("pagehide", bye); window.addEventListener("blur", bye);
+document.addEventListener("visibilitychange", function(){ if (document.hidden) bye(); }); window.addEventListener("pagehide", bye);
 setTimeout(function(){ location.href = APP; }, 500);
-if (isIOS) setTimeout(function(){ if (!left && !document.hidden) location.href = WEB; }, 3500);
+if (isAnd || isIOS) setTimeout(function(){ if (!left && !document.hidden) location.href = WEB; }, 3000);
 })();
 </script>
 </body></html>
