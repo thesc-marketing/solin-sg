@@ -1,6 +1,8 @@
 <!doctype html>
 <!-- 솔린 영미권(싱가포르) 「왓츠앱 직행」 세트용 이동 페이지 (Claude, 2026-12-02)
-     광고 클릭 → 이 페이지 → 0.5초 뒤 솔린 왓츠앱(+82 10-7778-6956) 대화창, 첫 문장에 코드(XERF-K7QM) 미리 입력.
+     광고 클릭 → 이 페이지 → 0.5초 뒤 솔린 왓츠앱(+82 10-7778-6956) 대화창, 첫 문장 미리 입력.
+     12/02 사용자 결정: 1차는 코드 없이(USE_CODE=false, 300샷 문의 문장만). 2차 비교 때 USE_CODE=true + LOG_URL 넣고 재게시.
+     (메타가 웹사이트 칸에 wa.me를 막음 #2446860, 메타 왓츠앱 연결은 WhatsApp Business 필요 → 이 페이지가 1차 통로)
      열릴 때 코드·fbclid·광고 이름(utm_content)·fbp·fbc를 Apps Script 웹앱으로 보내 시트 「광고 클릭 기록」에 쌓는다.
      솔린 왓츠앱은 일반 계정이라 웹훅이 없다 → 상담에서 받은 코드를 시트와 맞춰 어느 광고인지 본다.
      안드로이드는 intent://(메타 인앱에서 wa.me가 웹 페이지로 멈추는 것 방지), 아이폰은 whatsapp:// 뒤 3초 안에 안 열리면 웹 주소.
@@ -21,7 +23,8 @@ small{display:block;margin-top:16px;color:#888;font-size:13px}
 <script>
 (function(){
 var WA = "821077786956";
-var LOG_URL = ""; // 승민님 배포 후 웹앱 /exec 주소를 넣는다
+var USE_CODE = false; // true면 첫 문장에 XERF-XXXX 코드 + 시트 기록(2차 비교용)
+var LOG_URL = ""; // 승민님 배포 후 웹앱 /exec 주소(USE_CODE=true일 때만 씀)
 var PIXEL_ID = "1761562598239532";
 var TEST = /claude_test/.test(location.search);
 var Q = new URLSearchParams(location.search);
@@ -30,14 +33,14 @@ var ck = function(n){ return decodeURIComponent((document.cookie.match(new RegEx
 // 코드: 열 때마다 새로(다시 눌러도 그 광고 행과 1:1로 맞게)
 var REF = (function(){ var A="ACDEFGHJKMNPQRTUVWXY34679", c=""; for (var i=0;i<4;i++) c+=A[Math.floor(Math.random()*25)]; return c; })();
 var CODE = "XERF-" + REF;
-var MSG = CODE + " ← my event price code\nHi! I'd like to book XERF 300 shots at the event price.";
+var MSG = (USE_CODE ? CODE + " ← my event price code\n" : "") + "Hi! I'd like to book XERF 300 shots at the event price.";
 var t = encodeURIComponent(MSG);
 var WEB = "https://api.whatsapp.com/send?phone=" + WA + "&text=" + t;
 var ua = navigator.userAgent, isAnd = /Android/i.test(ua), isIOS = /iPhone|iPad|iPod/i.test(ua);
 var APP = isAnd ? "intent://send?phone=" + WA + "&text=" + t + "#Intent;scheme=whatsapp;S.browser_fallback_url=" + encodeURIComponent(WEB) + ";end"
         : isIOS ? "whatsapp://send?phone=" + WA + "&text=" + t : WEB;
 var go = document.getElementById("go"); go.href = APP;
-document.getElementById("code").textContent = "Your event code: " + CODE;
+if (USE_CODE) document.getElementById("code").textContent = "Your event code: " + CODE;
 
 if (TEST) { window.__wa = { APP: APP, WEB: WEB, MSG: MSG }; return; }
 
@@ -47,7 +50,7 @@ var fbclid = Q.get("fbclid") || "";
 var setCk = function(n,v){ try { document.cookie = n + "=" + v + "; max-age=7776000; path=/; SameSite=Lax"; } catch(_){} };
 var fbp = ck("_fbp"); if (!fbp) { fbp = "fb.1." + Date.now() + "." + Math.floor(Math.random()*1e10); setCk("_fbp", fbp); }
 var fbc = ck("_fbc"); if (!fbc && fbclid) { fbc = "fb.1." + Date.now() + "." + fbclid; setCk("_fbc", fbc); }
-if (LOG_URL) {
+if (USE_CODE && LOG_URL) {
   var u = LOG_URL + "?" + new URLSearchParams({ code: CODE, ch: "WhatsApp", page: "sg-direct", fbclid: fbclid,
     ad: Q.get("utm_content") || "", camp: Q.get("utm_campaign") || "", lang: navigator.language || "",
     tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || ""), dev: isAnd ? "android" : isIOS ? "iphone" : /Mobi/i.test(ua) ? "mobile" : "pc",
